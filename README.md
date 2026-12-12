@@ -2,7 +2,7 @@
 
 App instalable (PWA): una mascota estelar que te acompaña a crear hábitos y cuidar tus finanzas.
 
-## Qué trae esta versión (service worker `v8`)
+## Qué trae esta versión (service worker `v10`)
 
 - **Mundos que siguen tu reloj:** madrugada, amanecer, día, atardecer y noche, en el fondo y en el ánimo de la mascota.
 - **12 criaturas articuladas** con expresiones, perfil al caminar, tentáculos y branquias que se mueven.
@@ -13,6 +13,12 @@ App instalable (PWA): una mascota estelar que te acompaña a crear hábitos y cu
 - **Ahorros:** ahorro de toda la vida, alcancías con foto, hitos y ahorro compartido, pausa de 48 horas y costo por uso.
 
 No hay conexión automática con Yape ni con bancos: hace falta un servidor y la autorización de cada banco.
+
+## Cuentas, historial y respaldo
+
+La app guarda en el teléfono el progreso, el historial, las fotos y los audios, y permite
+descargar una copia. Para cuentas y respaldo en la nube, sigue `supabase/README.md`.
+Cámara, micrófono y GPS solo funcionan abriendo la app desde un enlace `https`.
 
 ## Archivos
 

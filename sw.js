@@ -1,6 +1,6 @@
 // Service worker de HoshiPocket: la app abre aunque no haya internet.
 // Al publicar cambios, sube VERSION para que los usuarios reciban la versión nueva.
-const VERSION = 'hoshipocket-v9';
+const VERSION = 'hoshipocket-v10';
 const RUNTIME = `${VERSION}-runtime`;
 
 // Lo mínimo para abrir la app sin conexión
@@ -9,6 +9,11 @@ const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
   './css/app.css',
+  './js/config.js',
+  './js/store.js',
+  './js/history.js',
+  './js/cloud.js',
+  './js/account.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'
@@ -38,6 +43,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
+  // Datos privados de la cuenta: nunca se guardan en caché
+  if (req.headers.has('apikey') || req.headers.has('authorization')) return;
   const url = new URL(req.url);
 
   // Página: primero la red (para recibir actualizaciones), si no hay conexión, la copia guardada
@@ -50,6 +57,20 @@ self.addEventListener('fetch', event => {
           return res;
         })
         .catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  // Código propio: primero la red, para que los cambios (y la configuración) lleguen
+  if (url.origin === self.location.origin && url.pathname.endsWith('.js')) {
+    event.respondWith(
+      fetch(req).then(res => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(VERSION).then(cache => cache.put(req, copy));
+        }
+        return res;
+      }).catch(() => caches.match(req))
     );
     return;
   }

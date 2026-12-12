@@ -1113,6 +1113,22 @@
     .nca-wave .nc-waver { animation: nc-wave .38s ease-in-out 5 alternate; } @keyframes nc-wave { to { transform: rotate(-34deg); } }
     @media (prefers-reduced-motion: reduce) { .creature-svg.nc * { animation: none !important; } }
 
+    /* ---- Historial ---- */
+    .hist-stat { padding: 10px; border-radius: 16px; background: #fff; border: 1px solid #EAE3F4; text-align: center; }
+    .hist-stat b { display: block; font-size: 20px; font-weight: 700; color: #2B2233; font-variant-numeric: tabular-nums; }
+    .hist-stat span { font-size: 10px; color: #8A7F9E; line-height: 1.2; display: block; }
+    .hist-day { font-size: 12px; font-weight: 700; color: #6E5E7E; padding: 8px 2px 0; text-transform: capitalize; }
+    .hist-item { display: flex; gap: 10px; padding: 12px; border-radius: 18px; background: #fff; border: 1px solid #EAE3F4; }
+    .hist-ico { width: 34px; height: 34px; flex-shrink: 0; border-radius: 12px; background: #F2EDFA; display: flex; align-items: center; justify-content: center; }
+    .hist-t { font-size: 13px; font-weight: 600; color: #2B2233; overflow-wrap: anywhere; }
+    .hist-s { font-size: 11px; color: #8A7F9E; }
+    .hist-text { font-size: 11.5px; color: #4A3F5C; margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 110px; overflow-y: auto; }
+    .hist-photo { display: block; width: 100%; margin-top: 8px; padding: 24px 0; border-radius: 14px; background: #F2EDFA; font-size: 11px; color: #8A7F9E; }
+    .hist-img { display: block; width: 100%; max-height: 260px; object-fit: cover; margin-top: 8px; border-radius: 14px; }
+    .hist-del { align-self: flex-start; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 99px; font-size: 11px; font-weight: 700; color: #A79CBB; }
+    .hist-del.is-sure { background: #FFE9F0; color: #C2406A; }
+    #proofVideo { object-fit: cover; }
+
     /* ---- Ajustes de sonido ---- */
     .snd-row, .snd-card { padding: 12px 14px; border-radius: 18px; background: #fff; border: 1px solid #EAE3F4; }
     .snd-card .snd-row { padding: 0; border: 0; }
@@ -1742,6 +1758,7 @@
           <div class="min-w-0"><h1 class="text-[26px] leading-none text-[#2B2233]">Rutinas</h1><p class="text-[11px] text-[#8A7F9E] mt-1">Constancia con prueba real</p></div>
         </div>
         <div class="flex gap-1.5">
+          <button type="button" onclick="HPHistory.open()" class="whitespace-nowrap px-3 py-2 rounded-xl bg-[#EEE9FF] border border-[#B9A9F7]/50 text-xs font-extrabold text-[#2B2233] btn-craft">🗂️ Historial</button>
           <button onclick="openModal('modalPhotoAlbum')" class="whitespace-nowrap px-3 py-2 rounded-xl bg-[#FFEAF3] border border-[#F58DB7]/40 text-xs font-extrabold text-[#2B2233] btn-craft">
             🖼️ Álbum (<span id="albumCountBadge">2</span>)
           </button>
@@ -2049,6 +2066,7 @@
           <h3 class="font-cozy text-lg text-[#2B2233]">Ajustes 🌍</h3>
           <button onclick="closeModal('modalSettings')" class="w-8 h-8 rounded-full bg-white border border-[#EAE3F4] text-xs font-bold">✕</button>
         </div>
+        <div class="grid grid-cols-2 gap-2"><button type="button" class="btn-light" onclick="closeModal('modalSettings');HPHistory.open()">🗂️ Historial</button><button type="button" class="btn-light" onclick="closeModal('modalSettings');HPAccount.open()">☁️ Mi cuenta</button></div>
         <label class="block text-[11px] font-extrabold text-[#2B2233]">Moneda
           <select id="currencySelect" class="mt-1 w-full px-3 py-2.5 rounded-xl bg-white border border-[#EAE3F4] text-sm font-bold"></select>
         </label>
@@ -2344,6 +2362,7 @@
           </div>
           <button onclick="closeModal('modalLore')" class="w-8 h-8 rounded-full bg-white border border-[#EAE3F4] text-xs font-bold">✕</button>
         </div>
+        <div class="grid grid-cols-2 gap-2"><button type="button" class="btn-light" onclick="closeModal('modalLore');HPHistory.open()">🗂️ Historial</button><button type="button" class="btn-light" onclick="closeModal('modalLore');HPAccount.open()">☁️ Mi cuenta</button></div>
         <div>
           <h4 class="font-cozy text-sm text-[#2B2233] mb-2">Postales</h4>
           <div id="postcardsGrid" class="grid grid-cols-2 gap-3"></div>
@@ -2413,6 +2432,23 @@
     </div>
 
     <!-- MODAL NUEVA ALCANCÍA -->
+    <!-- HISTORIAL Y CUENTA -->
+    <div id="modalHistory" class="hidden absolute inset-0 z-50 bg-[#2B2233]/45 flex items-end justify-center">
+      <div class="bg-[#FCF9FF] w-full rounded-t-[32px] p-5 space-y-3 max-h-[92%] overflow-y-auto no-scrollbar">
+        <div class="flex items-center justify-between gap-3"><div><h3 class="text-xl text-[#2B2233]">Mi historial</h3><p class="text-[11.5px] text-[#8A7F9E]">Todo lo que has hecho, con tus fotos y audios.</p></div><button onclick="closeModal('modalHistory')" class="w-8 h-8 shrink-0 rounded-full bg-white border border-[#EAE3F4] text-xs font-bold" aria-label="Cerrar">✕</button></div>
+        <div id="histStats" class="grid grid-cols-3 gap-2"></div>
+        <div id="histFilters" class="chip-row"></div>
+        <div id="histList" class="space-y-2"></div>
+      </div>
+    </div>
+
+    <div id="modalCloud" class="hidden absolute inset-0 z-50 bg-[#2B2233]/45 flex items-end justify-center">
+      <div class="bg-[#FCF9FF] w-full rounded-t-[32px] p-5 space-y-3 max-h-[92%] overflow-y-auto no-scrollbar">
+        <div class="flex items-center justify-between gap-3"><div><h3 class="text-xl text-[#2B2233]">Mi cuenta y respaldo</h3><p class="text-[11.5px] text-[#8A7F9E]">Tu progreso a salvo.</p></div><button onclick="closeModal('modalCloud')" class="w-8 h-8 shrink-0 rounded-full bg-white border border-[#EAE3F4] text-xs font-bold" aria-label="Cerrar">✕</button></div>
+        <div id="cloudBody" class="space-y-3"></div>
+      </div>
+    </div>
+
     <!-- AJUSTES DE SONIDO -->
     <div id="modalSound" class="hidden absolute inset-0 z-50 bg-[#2B2233]/45 flex items-end justify-center">
       <div class="bg-[#FCF9FF] w-full rounded-t-[32px] p-5 space-y-3 max-h-[92%] overflow-y-auto no-scrollbar">
@@ -2472,6 +2508,11 @@
 
   </div>
 
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/account.js"></script>
   <script>
     // =========================================================================
     // 1. PREGUNTAS DEL TEST DE INCUBACIÓN (6 PREGUNTAS SITUACIONALES)
@@ -6989,6 +7030,9 @@
       openModal('modalProof');
     }
     function proofCleanup() {
+      PF.token = (PF.token || 0) + 1; // invalida cámara, micrófono o GPS que respondan tarde
+      try { if (PF.lock) PF.lock.release(); } catch (_) {}
+      PF.lock = null;
       try { if (PF.stream) PF.stream.getTracks().forEach(t => t.stop()); } catch (_) {}
       try { if (PF.rec && PF.rec.state !== 'inactive') PF.rec.stop(); } catch (_) {}
       try { if (PF.recog) PF.recog.stop(); } catch (_) {}
@@ -6997,10 +7041,19 @@
       document.removeEventListener('visibilitychange', focusVis);
     }
     function proofDone(ev) {
-      const { rt, st } = PF; if (!rt || !st) return;
-      st.done = true; st.time = 'Ahora';
-      const pr = proofOf(st);
-      state.photoAlbum.unshift({ title: st.text, date: `Hoy · ${pr.label}`, emoji: rt.emoji, bg: 'from-[#E2F5EE] to-[#FFF2DC]', kind: (st.proof && st.proof.type) || 'photo', ...ev });
+      const { rt, st } = PF; if (!rt || !st || st.done) return;
+      st.done = true; st.time = new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+      const pr = proofOf(st), { blob, full, route, ...light } = ev;
+      const kind = (st.proof && st.proof.type) || 'photo';
+      // El archivo completo va al historial; en la partida queda solo lo liviano
+      const detail = { type: kind, routine: rt.title, emoji: pr.icon };
+      if (full || light.text) detail.text = String(full || light.text).slice(0, 12000);
+      ['words', 'seconds', 'km'].forEach(k => { if (light[k]) detail[k] = light[k]; });
+      if (route) detail.route = route;
+      if (kind === 'place' && st.proof.place) detail.place = st.proof.place.name;
+      HPHistory.add({ kind: 'proof', title: st.text, detail, blob: blob || null });
+      const day = new Date().toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
+      state.photoAlbum.unshift({ title: st.text, date: `${day} · ${pr.label}`, emoji: rt.emoji, bg: 'from-[#E2F5EE] to-[#FFF2DC]', kind, ...light });
       if (state.photoAlbum.length > 40) state.photoAlbum.length = 40;
       proofCleanup(); closeModal('modalProof');
       renderRoutines(); markMission('routine'); rememberEvent('routine', { title: st.text }); renderPhotoAlbum(); updateHp(5, 15);
@@ -7019,15 +7072,29 @@
         body.innerHTML = `<div class="proof-cam"><video id="proofVideo" playsinline muted autoplay></video><canvas id="proofCanvas" class="hidden"></canvas><div id="proofCamMsg" class="proof-cam-msg">Abriendo la cámara…</div></div>
           <button id="proofShot" type="button" class="btn-dark" disabled>Capturar y validar</button>
           <label id="proofFallback" class="btn-light cursor-pointer text-center hidden">Usar la cámara del sistema<input type="file" accept="image/*" capture="environment" class="hidden" id="proofFile"/></label>
-          <p class="text-[10px] text-center text-[#8A7F9E] leading-snug">La foto queda guardada solo en tu teléfono, en tu álbum privado.</p>`;
-        const msg = document.getElementById('proofCamMsg'), shot = document.getElementById('proofShot');
-        const done = (canvas) => { const c = document.createElement('canvas'), w = 360, h = Math.round(canvas.height * w / canvas.width); c.width = w; c.height = h; c.getContext('2d').drawImage(canvas, 0, 0, w, h); proofDone({ img: c.toDataURL('image/jpeg', 0.62) }); };
-        document.getElementById('proofFile').onchange = e => { const f = e.target.files[0]; if (!f) return; const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); done(c); }; img.src = URL.createObjectURL(f); };
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msg.textContent = 'Esta cámara no está disponible aquí'; document.getElementById('proofFallback').classList.remove('hidden'); return; }
-        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(stream => {
-          PF.stream = stream; const v = document.getElementById('proofVideo'); v.srcObject = stream; msg.classList.add('hidden'); shot.disabled = false;
-          shot.onclick = () => { const c = document.getElementById('proofCanvas'); c.width = v.videoWidth || 480; c.height = v.videoHeight || 360; c.getContext('2d').drawImage(v, 0, 0); buzz(20); done(c); };
-        }).catch(() => { msg.textContent = 'No pude abrir la cámara (¿diste permiso?)'; document.getElementById('proofFallback').classList.remove('hidden'); });
+          <p class="text-[10px] text-center text-[#8A7F9E] leading-snug">La foto es privada: queda en tu teléfono y, si tienes cuenta, en tu nube.</p>`;
+        const token = PF.token, msg = document.getElementById('proofCamMsg'), shot = document.getElementById('proofShot'), fallback = document.getElementById('proofFallback');
+        const scaled = (source, w, h, max) => { const k = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(source, 0, 0, c.width, c.height); return c; };
+        const done = (source, w, h) => {
+          shot.disabled = true;
+          const big = scaled(source, w, h, 1280), thumb = scaled(big, big.width, big.height, 320).toDataURL('image/jpeg', 0.6);
+          big.toBlob(blob => { if (token !== PF.token) return; if (!blob) { showToast('No pude procesar la foto, inténtalo de nuevo', '⚠️'); shot.disabled = false; return; } proofDone({ img: thumb, blob }); }, 'image/jpeg', 0.8);
+        };
+        const noCamera = text => { msg.textContent = text; msg.classList.remove('hidden'); fallback.classList.remove('hidden'); };
+        document.getElementById('proofFile').onchange = e => {
+          const f = e.target.files[0]; if (!f) return;
+          const url = URL.createObjectURL(f), img = new Image();
+          img.onload = () => { URL.revokeObjectURL(url); done(img, img.naturalWidth, img.naturalHeight); };
+          img.onerror = () => { URL.revokeObjectURL(url); noCamera('Ese archivo no es una foto. Elige otra.'); };
+          img.src = url;
+        };
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { noCamera('La cámara en vivo necesita abrir la app desde un enlace https'); return; }
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false }).then(stream => {
+          if (token !== PF.token) { stream.getTracks().forEach(t => t.stop()); return; }
+          PF.stream = stream; const v = document.getElementById('proofVideo'); v.srcObject = stream; v.play().catch(() => {});
+          v.onloadeddata = () => { msg.classList.add('hidden'); shot.disabled = false; };
+          shot.onclick = () => { if (!v.videoWidth) return; buzz(20); done(v, v.videoWidth, v.videoHeight); };
+        }).catch(() => { if (token === PF.token) noCamera('No pude abrir la cámara. Revisa el permiso del navegador.'); });
       },
       text(st, body) {
         const need = (st.proof && st.proof.words) || 100;
@@ -7037,27 +7104,44 @@
         const ta = document.getElementById('proofText'), btn = document.getElementById('proofSend');
         ta.oninput = () => { const n = wordCount(ta.value); document.getElementById('txtRing').innerHTML = ringBtn(Math.round(n / need * 100), `${n}`); btn.disabled = n < need; btn.textContent = n < need ? `Faltan ${need - n} palabras` : 'Validar resumen'; };
         ta.oninput();
-        btn.onclick = () => proofDone({ text: ta.value.trim().slice(0, 600), words: wordCount(ta.value) });
+        btn.onclick = () => proofDone({ text: ta.value.trim().slice(0, 600), full: ta.value.trim(), words: wordCount(ta.value) });
       },
       audio(st, body) {
         const need = (st.proof && st.proof.seconds) || 60;
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        body.innerHTML = `<div class="proof-big"><div id="audRing">${ringBtn(0, '00:00')}</div><div id="audMeter" class="aud-meter"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        body.innerHTML = `<div class="proof-big"><div id="audRing">${ringBtn(0, '00:00')}</div><div id="audMeter" class="aud-meter"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
           <p class="text-[11px] text-center text-[#6E5E7E] leading-snug">Habla al menos <b>${need} segundos</b>.${SR ? ' Voy a contar también tus palabras.' : ''}</p>
           <p id="audWords" class="text-[11px] text-center text-[#8A7F9E] min-h-[14px]"></p>
-          <button id="audBtn" type="button" class="btn-dark">Empezar a grabar</button>`;
+          <button id="audBtn" type="button" class="btn-dark">Empezar a grabar</button>
+          <p class="text-[10px] text-center text-[#8A7F9E] leading-snug">El audio queda guardado en tu historial para que lo vuelvas a escuchar.</p>`;
         const btn = document.getElementById('audBtn');
         btn.onclick = async () => {
           if (PF.rec && PF.rec.state === 'recording') { PF.rec.stop(); return; }
+          if (!navigator.mediaDevices || !window.MediaRecorder) { btn.textContent = 'Grabar necesita abrir la app desde un enlace https'; return; }
+          const token = PF.token; btn.disabled = true;
           try {
-            PF.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const ctx = getAudioCtx(), src = ctx.createMediaStreamSource(PF.stream), an = ctx.createAnalyser(); an.fftSize = 64; src.connect(an);
-            const data = new Uint8Array(an.frequencyBinCount); PF.rec = new MediaRecorder(PF.stream); PF.t0 = Date.now(); PF.words = 0;
-            PF.rec.onstop = () => { const secs = (Date.now() - PF.t0) / 1000; clearInterval(PF.timer); try { if (PF.recog) PF.recog.stop(); } catch (_) {} PF.stream.getTracks().forEach(t => t.stop()); btn.textContent = secs >= need ? '¡Listo!' : 'Muy corto, intenta de nuevo'; if (secs >= need) proofDone({ seconds: Math.round(secs), words: PF.words || undefined }); else { btn.textContent = `Grabaste ${Math.round(secs)} s. Necesitas ${need} s`; PF.rec = null; } };
-            PF.rec.start(); btn.textContent = 'Detener';
-            if (SR) { PF.recog = new SR(); PF.recog.continuous = true; PF.recog.interimResults = false; PF.recog.lang = 'en-US'; PF.recog.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript + ' '; PF.words = wordCount(t); document.getElementById('audWords').textContent = `${PF.words} palabras reconocidas`; }; try { PF.recog.start(); } catch (_) {} }
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            if (token !== PF.token) { stream.getTracks().forEach(t => t.stop()); return; }
+            PF.stream = stream;
+            const ctx = getAudioCtx(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 64; src.connect(an);
+            const data = new Uint8Array(an.frequencyBinCount), chunks = [];
+            const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
+            const rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 48000 } : undefined);
+            PF.rec = rec; PF.t0 = Date.now(); PF.words = 0;
+            rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+            rec.onstop = () => {
+              stream.getTracks().forEach(t => t.stop());
+              if (token !== PF.token) return; // se cerró la ventana: no se valida
+              const secs = (Date.now() - PF.t0) / 1000; clearInterval(PF.timer); try { if (PF.recog) PF.recog.stop(); } catch (_) {}
+              const blob = new Blob(chunks, { type: (rec.mimeType || type || 'audio/webm').split(';')[0] });
+              PF.rec = null;
+              if (secs >= need && blob.size) proofDone({ seconds: Math.round(secs), words: PF.words || undefined, blob });
+              else { btn.disabled = false; btn.textContent = `Grabaste ${Math.round(secs)} s. Necesitas ${need} s. Intentar de nuevo`; }
+            };
+            rec.start(1000); btn.disabled = false; btn.textContent = 'Detener';
+            if (SR) { PF.recog = new SR(); PF.recog.continuous = true; PF.recog.interimResults = false; PF.recog.lang = 'en-US'; PF.recog.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript + ' '; PF.words = wordCount(t); const w = document.getElementById('audWords'); if (w) w.textContent = `${PF.words} palabras reconocidas`; }; try { PF.recog.start(); } catch (_) {} }
             PF.timer = setInterval(() => { const s = (Date.now() - PF.t0) / 1000; document.getElementById('audRing').innerHTML = ringBtn(Math.round(s / need * 100), fmtT(s)); an.getByteFrequencyData(data); document.querySelectorAll('#audMeter i').forEach((b, i) => { b.style.height = `${8 + data[i * 2] / 255 * 34}px`; }); }, 120);
-          } catch (e) { btn.textContent = 'No pude usar el micrófono (¿diste permiso?)'; }
+          } catch (e) { btn.disabled = false; btn.textContent = 'No pude usar el micrófono. Revisa el permiso'; }
         };
       },
       gps(st, body) {
@@ -7066,19 +7150,24 @@
           <p id="gpsInfo" class="text-[11px] text-center text-[#6E5E7E] leading-snug">Meta: <b>${need} km</b>. Deja la app abierta con la pantalla encendida mientras corres o caminas.</p>
           <button id="gpsBtn" type="button" class="btn-dark">Iniciar recorrido</button>`;
         const btn = document.getElementById('gpsBtn');
+        let route = [], elapsed = 0;
         btn.onclick = () => {
           if (PF.watch != null) { // terminar
             const km = PF.dist / 1000; navigator.geolocation.clearWatch(PF.watch); PF.watch = null; clearInterval(PF.timer);
-            if (km >= need) proofDone({ km: +km.toFixed(2), seconds: Math.round((Date.now() - PF.t0) / 1000) }); else { btn.textContent = `Llevas ${km.toFixed(2)} km de ${need}. Reanudar`; }
+            elapsed += (Date.now() - PF.t0) / 1000;
+            const step = Math.max(1, Math.ceil(route.length / 300));
+            if (km >= need) proofDone({ km: +km.toFixed(2), seconds: Math.round(elapsed), route: route.filter((_, i) => i % step === 0) }); else { btn.textContent = `Llevas ${km.toFixed(2)} km de ${need}. Reanudar`; }
             return;
           }
           if (!navigator.geolocation) { document.getElementById('gpsInfo').textContent = 'Tu navegador no tiene GPS.'; return; }
           PF.t0 = Date.now(); PF.dist = PF.dist || 0; PF.last = null; btn.textContent = 'Terminar';
+          if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { PF.lock = l; }).catch(() => {});
           PF.watch = navigator.geolocation.watchPosition(pos => {
             if (pos.coords.accuracy > 60) return;
             const p = { lat: pos.coords.latitude, lon: pos.coords.longitude, t: pos.timestamp };
             if (PF.last) { const d = hav(PF.last, p), dt = (p.t - PF.last.t) / 1000; if (d > 3 && d / Math.max(dt, 1) < 12) PF.dist += d; }
             PF.last = p;
+            route.push([+p.lat.toFixed(5), +p.lon.toFixed(5)]);
             document.getElementById('gpsRing').innerHTML = ringBtn(Math.round(PF.dist / 1000 / need * 100), (PF.dist / 1000).toFixed(2));
             if (PF.dist / 1000 >= need) { document.getElementById('gpsInfo').innerHTML = '<b class="text-[#2C7A66]">¡Meta cumplida!</b> Toca “Terminar”.'; }
           }, () => { document.getElementById('gpsInfo').textContent = 'No pude leer el GPS. Revisa el permiso de ubicación.'; }, { enableHighAccuracy: true, maximumAge: 1000 });
@@ -7128,7 +7217,7 @@
           if (PF.timer) { proofCleanup(); PROOF_VIEWS.focus(st, body); return; }
           PF.t0 = Date.now(); PF.hid = 0; PF.hidAt = 0; btn.textContent = 'Cancelar';
           document.addEventListener('visibilitychange', focusVis);
-          try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (_) {}
+          if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { PF.lock = l; }).catch(() => {});
           PF.timer = setInterval(() => {
             const s = (Date.now() - PF.t0) / 1000, left = Math.max(0, need - s), away = PF.hid + (PF.hidAt ? (Date.now() - PF.hidAt) / 1000 : 0);
             document.getElementById('fcRing').innerHTML = ringBtn(Math.round(s / need * 100), fmtT(left));
@@ -9314,6 +9403,7 @@
       if (!state.frozenDays) state.frozenDays = [];
       if (!state.moodLog) state.moodLog = [];
       if (state.daily && state.daily.date === today) return;
+      resetRoutinePeriods(today);
 
       const s = state.streak;
       if (s.lastActive && s.count > 0) {
@@ -9337,6 +9427,17 @@
         }
       }
       state.daily = { date: today, missions: { money: false, routine: false, mood: false }, mood: null, perfect: false };
+    }
+
+    // Diarias: cada día. Semanales: cada lunes. Mensuales: cada mes. No aplica castigos.
+    function resetRoutinePeriods(today) {
+      const d = new Date(), monday = new Date(d); monday.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      const keys = { daily: today, weekly: todayKey(monday), monthly: today.slice(0, 7) };
+      const prev = state.routinePeriod || (state.daily ? { daily: state.daily.date } : {});
+      (state.routines || []).forEach(r => {
+        if (prev[r.freq] && prev[r.freq] !== keys[r.freq]) r.steps.forEach(st => { st.done = false; st.time = ''; });
+      });
+      state.routinePeriod = keys;
     }
 
     function markMission(key) {
@@ -10005,13 +10106,16 @@
     const SAVE_KEY = 'hoshipocket_v2_save';
 
     function saveGame() {
-      if (!state.hatched) return;
+      if (window.HP_FREEZE || !state.hatched) return;
+      HPHistory.scan();
       try {
         const data = { ...state };
         delete data.audioCtx;
         delete data.ambientTimer;
         localStorage.setItem(SAVE_KEY, JSON.stringify(data));
-      } catch (e) {}
+      } catch (e) {
+        if (!saveGame.warned) { saveGame.warned = true; showToast('No queda espacio para guardar. Descarga una copia en Mi cuenta', '⚠️'); }
+      }
     }
 
     function loadGame() {
@@ -10086,6 +10190,10 @@
       }, 60000);
       setInterval(saveGame, 2000);
       window.addEventListener('beforeunload', saveGame);
+      window.addEventListener('pagehide', saveGame);
+      HPHistory.init();
+      HPCloud.boot();
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     };
   </script>
 </body>
