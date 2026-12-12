@@ -301,6 +301,12 @@ window.HPCloud = (() => {
 
   return {
     enabled, userId, sync, queue, resolve, boot,
+    // Token vigente para llamar a funciones del servidor (null si no hay sesión)
+    async token() {
+      if (!session()) return null;
+      try { if (session().expires - Date.now() < 60000) await refresh(); } catch (_) { return null; }
+      return session() ? session().access : null;
+    },
     info: () => ({ enabled, status: S.status, error: S.error, email: session() ? session().user.email : null, lastSync: S.meta.lastSync || 0, conflict: S.conflict, recovery: S.recovery }),
 
     async signUp(email, password) {

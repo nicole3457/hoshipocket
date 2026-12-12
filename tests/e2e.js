@@ -32,6 +32,10 @@ async page => {
     if (p === '/auth/v1/logout') return json(route, 204);
     const uid = uidOf(req);
     if (![...db.users.values()].some(u => u.id === uid)) return json(route, 401, { message: 'JWT expired' });
+    if (p === '/functions/v1/verify-proof') {
+      db.aiCalls = (db.aiCalls || 0) + 1;
+      return /NO/.test(body.task) ? json(route, 200, { ok: false, reason: 'No veo nada relacionado con la tarea.' }) : json(route, 200, { ok: true, reason: 'Se ve bien.' });
+    }
     if (p === '/rest/v1/game_saves') return json(route, 200, db.saves.has(uid) ? [db.saves.get(uid)] : []);
     if (p === '/rest/v1/rpc/save_game') {
       const cur = db.saves.get(uid), v = cur ? cur.version : 0;
@@ -78,16 +82,28 @@ async page => {
     if (!md) return;
     window.__streams = [];
     md.getUserMedia = async c => {
+      window.__gum = (window.__gum || 0) + 1;
       let stream;
       if (c.video) {
         const cv = document.createElement('canvas'); cv.width = 640; cv.height = 480;
         const g = cv.getContext('2d'); let n = 0;
-        const t = setInterval(() => { g.fillStyle = n++ % 2 ? '#9B8BF2' : '#F58DB7'; g.fillRect(0, 0, 640, 480); g.fillStyle = '#fff'; g.fillRect(200, 150, 240, 180); }, 60);
+        const draw = () => {
+          const mode = window.__cam || 'normal';
+          if (mode === 'dark') { g.fillStyle = '#050505'; g.fillRect(0, 0, 640, 480); return; }
+          g.fillStyle = n++ % 2 ? '#9B8BF2' : '#F58DB7'; g.fillRect(0, 0, 640, 480);
+          g.fillStyle = '#fff';
+          if (mode === 'other') { for (let i = 0; i < 6; i++) g.fillRect(40 + i * 100, 60 + (i % 2) * 220, 60, 160); }
+          else g.fillRect(200, 150, 240, 180);
+        };
+        draw();
+        const t = setInterval(draw, 60);
         stream = cv.captureStream(15);
+        requestAnimationFrame(draw);
         stream.getTracks()[0].addEventListener('ended', () => clearInterval(t));
       } else {
-        const ac = new AudioContext(), osc = ac.createOscillator(), dst = ac.createMediaStreamDestination();
-        osc.connect(dst); osc.start(); ac.resume(); stream = dst.stream;
+        const ac = new AudioContext(), osc = ac.createOscillator(), gain = ac.createGain(), dst = ac.createMediaStreamDestination();
+        gain.gain.value = window.__silent ? 0 : 1;
+        osc.connect(gain); gain.connect(dst); osc.start(); ac.resume(); stream = dst.stream;
       }
       window.__streams.push(stream);
       return stream;
@@ -120,9 +136,13 @@ async page => {
     await pg.waitForFunction(() => state.hatched);
     await pg.waitForTimeout(600);
   };
-  const events = pg => pg.evaluate(async () => (await HPStore.all('events')).map(e => ({ kind: e.kind, title: e.title, detail: e.detail, media: e.media, synced: e.synced })));
+  const events = pg => pg.evaluate(async () => (await HPStore.all('events')).map(e => ({ kind: e.kind, title: e.title, detail: e.detail, amount: e.amount, media: e.media, synced: e.synced })));
+  const camReady = (pg, where = 'b') => pg.waitForSelector('#proofShot:not([disabled])', { timeout: 8000 }).catch(async () => {
+    results.push('DIAG ' + where + ' ' + JSON.stringify(await pg.evaluate(() => ({ modal: !document.getElementById('modalProof').classList.contains('hidden'), msg: (document.getElementById('proofCamMsg') || {}).textContent, ready: (document.getElementById('proofVideo') || {}).readyState, step: state.routines[0].title, t: Math.round(performance.now()), gum: window.__gum, streams: window.__streams.length, live: window.__streams.filter(x => x.getTracks().some(t => t.readyState === 'live')).length, token: PF.token, stream: !!PF.stream })).catch(e => 'eval ' + e.message)));
+    throw new Error('cámara no lista');
+  });
   const done = (pg, i) => pg.evaluate(i => state.routines[0].steps[i].done, i);
-  const open = (pg, i) => pg.evaluate(i => openProof(state.routines[0].id, state.routines[0].steps[i].id), i);
+  const open = async (pg, i) => { await pg.bringToFront(); return pg.evaluate(i => openProof(state.routines[0].id, state.routines[0].steps[i].id), i); };
 
   const browser = page.context().browser();
   const contexts = [];
@@ -135,13 +155,22 @@ async page => {
     await a.evaluate(() => {
       openCreateRoutine();
       document.getElementById('newRtTitle').value = 'Prueba total';
-      NR.steps = [['Foto del escritorio', 'photo', ''], ['Resumen', 'text', '10'], ['Inglés', 'audio', '2'], ['Correr', 'gps', '0.05'], ['Reloj', 'gpx', '1'], ['Gimnasio', 'place', ''], ['Estudiar', 'focus', '0.05']].map(x => ({ text: x[0], type: x[1], param: x[2] }));
+      NR.steps = [['Foto del escritorio', 'photo', ''], ['Resumen', 'text', '10'], ['Inglés', 'audio', '2'], ['Correr', 'gps', '0.05'], ['Reloj', 'gpx', '1'], ['Gimnasio', 'place', ''], ['Estudiar', 'focus', '0.05'], ['Foto repetida', 'photo', '']].map(x => ({ text: x[0], type: x[1], param: x[2] }));
       createNewRoutine();
     });
 
-    // Foto
+    // Foto oscura: se rechaza
+    await a.evaluate(() => { window.__cam = 'dark'; });
     await open(a, 0);
     await a.waitForSelector('#proofShot:not([disabled])', { timeout: 8000 });
+    await a.waitForTimeout(300);
+    await a.click('#proofShot');
+    await a.waitForTimeout(400);
+    check('foto oscura: no valida y explica', !(await done(a, 0)) && /oscura/.test(await a.textContent('#proofStatus')), await a.textContent('#proofStatus'));
+    await a.evaluate(() => { window.__cam = 'normal'; });
+    await a.waitForTimeout(300);
+
+    // Foto
     await a.click('#proofShot');
     await a.waitForFunction(() => state.routines[0].steps[0].done, null, { timeout: 5000 }).catch(() => {});
     await a.waitForTimeout(400);
@@ -149,6 +178,20 @@ async page => {
     const foto = ev.find(e => e.title === 'Foto del escritorio');
     check('foto: valida y guarda la imagen', (await done(a, 0)) && foto && foto.media && foto.media.type === 'image/jpeg' && foto.media.size > 500, foto);
     check('foto: la cámara se apaga', await a.evaluate(() => window.__streams.every(s => s.getTracks().every(t => t.readyState === 'ended'))));
+
+    // Foto repetida: se rechaza; otra escena sí pasa
+    await open(a, 7);
+    await a.waitForSelector('#proofShot:not([disabled])', { timeout: 8000 });
+    await a.waitForTimeout(300);
+    await a.click('#proofShot');
+    await a.waitForTimeout(500);
+    check('foto repetida: no valida', !(await done(a, 7)) && /igual/.test(await a.textContent('#proofStatus')), await a.textContent('#proofStatus'));
+    await a.evaluate(() => { window.__cam = 'other'; });
+    await a.waitForTimeout(1200);
+    await a.click('#proofShot');
+    await a.waitForFunction(() => state.routines[0].steps[7].done, null, { timeout: 4000 }).catch(async () => results.push('DIAG distinta ' + await a.textContent('#proofStatus')));
+    check('foto distinta: valida', await done(a, 7));
+    await a.evaluate(() => { window.__cam = 'normal'; });
 
     // Cerrar antes de tomar la foto
     await open(a, 6);
@@ -159,6 +202,14 @@ async page => {
     await open(a, 1);
     await a.fill('#proofText', 'solo tres palabras');
     check('texto: exige el mínimo', await a.locator('#proofSend').isDisabled());
+    await a.fill('#proofText', Array.from({ length: 30 }, () => 'hola hola estudie').join(' '));
+    await a.click('#proofSend');
+    await a.waitForTimeout(300);
+    check('texto de relleno: no valida', !(await done(a, 1)) && /repit|repite/i.test(await a.textContent('#txtStatus')), await a.textContent('#txtStatus'));
+    await a.fill('#proofText', Array.from({ length: 40 }, () => 'xkcd qwrt').join(' '));
+    await a.click('#proofSend');
+    await a.waitForTimeout(300);
+    check('texto al azar: no valida', !(await done(a, 1)), await a.textContent('#txtStatus'));
     const essay = Array.from({ length: 200 }, (_, i) => 'palabra' + i).join(' ');
     await a.fill('#proofText', essay);
     await a.click('#proofSend');
@@ -173,13 +224,22 @@ async page => {
     await a.evaluate(() => closeModal('modalProof'));
     await a.waitForTimeout(600);
     check('audio: cerrar mientras graba no valida', !(await done(a, 2)));
+    // Audio en silencio: no cuenta
+    await a.evaluate(() => { window.__silent = true; });
+    await open(a, 2);
+    await a.click('#audBtn');
+    await a.waitForTimeout(2600);
+    await a.click('#audBtn');
+    await a.waitForTimeout(700);
+    check('audio en silencio: no valida', !(await done(a, 2)) && /voz 0 s/.test(await a.textContent('#audBtn')), await a.textContent('#audBtn'));
+    await a.evaluate(() => { window.__silent = false; closeModal('modalProof'); });
     // Audio corto y audio completo
     await open(a, 2);
     await a.click('#audBtn');
     await a.waitForTimeout(500);
     await a.click('#audBtn');
     await a.waitForTimeout(500);
-    check('audio: muy corto no valida', !(await done(a, 2)) && /Necesitas/.test(await a.textContent('#audBtn')), await a.textContent('#audBtn'));
+    check('audio: muy corto no valida', !(await done(a, 2)) && /de 2 s/.test(await a.textContent('#audBtn')), await a.textContent('#audBtn'));
     await a.click('#audBtn');
     await a.waitForTimeout(2600);
     await a.click('#audBtn');
@@ -241,6 +301,12 @@ async page => {
     ev = await events(a);
     check('gasto: entra al historial una sola vez', ev.filter(e => e.kind === 'movement').length === 1, ev.filter(e => e.kind === 'movement'));
 
+    // Saldo real: queda registrado en el historial
+    await a.evaluate(() => { openAccount(state.accounts[0].id); document.getElementById('accBal').value = '1234.50'; saveAccount(); });
+    await a.waitForTimeout(300);
+    ev = await events(a);
+    check('saldo real: se guarda y queda en el historial', (await a.evaluate(() => state.accounts[0].balance)) === 1234.5 && ev.some(e => e.detail && e.detail.type === 'adjust' && e.amount === 1234.5), { bal: await a.evaluate(() => state.accounts.map(x => x.balance)), adj: ev.filter(e => e.detail && e.detail.type === 'adjust') });
+
     // Persistencia
     const before = (await events(a)).length;
     await a.reload();
@@ -250,7 +316,7 @@ async page => {
     check('al recargar el historial no se duplica', (await events(a)).length === before, [before, (await events(a)).length]);
     await a.evaluate(() => HPHistory.open());
     await a.waitForSelector('#histList .hist-img', { timeout: 5000 }).catch(() => {});
-    check('historial: muestra la foto', (await a.locator('#histList .hist-img').count()) === 1);
+    check('historial: muestra las fotos', (await a.locator('#histList .hist-img').count()) === 2);
     await a.click('#histList [data-media]');
     await a.waitForSelector('#histList audio', { timeout: 5000 }).catch(() => {});
     const dur = await a.evaluate(async () => { const el = document.querySelector('#histList audio'); if (!el) return 'sin audio'; await new Promise(r => { if (el.readyState >= 1) r(); else { el.onloadedmetadata = r; el.onerror = r; setTimeout(r, 3000); } }); return el.error ? 'error' : el.readyState; });
@@ -258,7 +324,7 @@ async page => {
 
     // Copia de seguridad
     const backup = await a.evaluate(async () => { window.__bk = await HPAccount.buildBackup(); return { ev: __bk.events.length, media: __bk.media.length }; });
-    check('copia: incluye historial, foto y audio', backup.ev === before && backup.media === 2, backup);
+    check('copia: incluye historial, fotos y audio', backup.ev === before && backup.media === 3, backup);
     check('copia: rechaza archivos ajenos', await a.evaluate(() => HPAccount.restore({ hola: 1 }).then(() => false, () => true)));
 
     // Nuevo día: las rutinas diarias vuelven a empezar
@@ -273,7 +339,7 @@ async page => {
     await open(b, 0).catch(() => {});
     await b.evaluate(() => { closeModal('modalProof'); openCreateRoutine(); document.getElementById('newRtTitle').value = 'Nube'; NR.steps = [{ text: 'Foto nube', type: 'photo', param: '' }]; createNewRoutine(); });
     await open(b, 0);
-    await b.waitForSelector('#proofShot:not([disabled])');
+    await camReady(b);
     await b.click('#proofShot');
     await b.waitForTimeout(800);
     await b.evaluate(() => HPAccount.open());
@@ -284,12 +350,29 @@ async page => {
     check('cuenta: se crea y sube el progreso', db.saves.size === 1, await b.evaluate(() => HPCloud.info()));
     check('cuenta: sube la foto y su registro', [...db.events.values()].some(e => e.title === 'Foto nube' && e.media_path) && db.files.size === 1, { ev: db.events.size, files: db.files.size });
 
+    // Revisión con IA (simulada): rechaza una foto que no corresponde, aprueba la que sí
+    await b.evaluate(() => { openCreateRoutine(); document.getElementById('newRtTitle').value = 'IA'; NR.steps = [{ text: 'Foto NO relacionada', type: 'photo', param: '' }, { text: 'Foto del libro', type: 'photo', param: '' }]; createNewRoutine(); window.__cam = 'other'; });
+    await open(b, 0);
+    await camReady(b);
+    await b.waitForTimeout(300);
+    await b.click('#proofShot');
+    await b.waitForTimeout(1200);
+    check('IA: rechaza la foto que no corresponde', !(await done(b, 0)) && /relacionado/.test(await b.textContent('#proofStatus')), await b.textContent('#proofStatus'));
+    await b.evaluate(() => { closeModal('modalProof'); window.__cam = 'normal'; state.proofHashes = []; });
+    await open(b, 1);
+    await camReady(b);
+    await b.waitForTimeout(300);
+    await b.click('#proofShot');
+    await b.waitForTimeout(1200);
+    const ia = (await events(b)).find(e => e.title === 'Foto del libro');
+    check('IA: aprueba y marca la prueba', (await done(b, 1)) && ia && ia.detail.verified === 'ia', ia && ia.detail);
+
     // Segundo teléfono nuevo
     const c = await device(await newContext(), true);
     await c.evaluate(() => { HPAccount.open(); });
     await c.evaluate(async () => { await HPCloud.signIn('prueba@ejemplo.test', 'clave-de-prueba-1'); }).catch(() => {});
     await c.waitForFunction(() => typeof state !== 'undefined' && state.hatched && window.HPCloud && HPCloud.info().status === 'ok', null, { timeout: 12000 }).catch(() => {});
-    check('otro teléfono: recupera el progreso', await c.evaluate(() => state.hatched && state.routines[0].title === 'Nube'));
+    check('otro teléfono: recupera el progreso', await c.evaluate(() => state.hatched && state.routines.some(r => r.title === 'Nube')));
     await c.evaluate(() => HPHistory.open());
     await c.waitForSelector('#histList .hist-img', { timeout: 6000 }).catch(() => {});
     check('otro teléfono: descarga la foto', (await c.locator('#histList .hist-img').count()) === 1);
@@ -327,5 +410,5 @@ async page => {
     results.push('FAIL la prueba se detuvo → ' + e.message.slice(0, 600));
   }
   for (const c of contexts) await c.close();
-  return { total: results.length, fallos: results.filter(r => r.startsWith('FAIL')), pasan: results.filter(r => r.startsWith('PASS')).length, erroresDeConsola: [...new Set(errors)].slice(0, 10) };
+  return { total: results.length, fallos: results.filter(r => !r.startsWith('PASS')), pasan: results.filter(r => r.startsWith('PASS')).length, erroresDeConsola: [...new Set(errors)].slice(0, 10) };
 }

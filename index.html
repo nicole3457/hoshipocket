@@ -1113,6 +1113,11 @@
     .nca-wave .nc-waver { animation: nc-wave .38s ease-in-out 5 alternate; } @keyframes nc-wave { to { transform: rotate(-34deg); } }
     @media (prefers-reduced-motion: reduce) { .creature-svg.nc * { animation: none !important; } }
 
+    /* ---- Revisión de pruebas e instalación ---- */
+    .proof-status { min-height: 16px; font-size: 11.5px; line-height: 1.35; text-align: center; color: #6E5E7E; }
+    .proof-status.is-bad { color: #C2406A; font-weight: 600; }
+    .install-nudge { padding: 14px; border-radius: 22px; background: #fff; border: 1px solid #EAE3F4; box-shadow: 0 12px 32px rgba(43, 34, 51, .18); }
+
     /* ---- Historial ---- */
     .hist-stat { padding: 10px; border-radius: 16px; background: #fff; border: 1px solid #EAE3F4; text-align: center; }
     .hist-stat b { display: block; font-size: 20px; font-weight: 700; color: #2B2233; font-variant-numeric: tabular-nums; }
@@ -2208,7 +2213,8 @@
         <div class="flex items-center justify-between"><h3 id="accTitle" class="text-xl text-[#2B2233]">Cuenta</h3><button onclick="closeModal('modalAccount')" class="w-8 h-8 rounded-full bg-white border border-[#EAE3F4] text-xs font-bold" aria-label="Cerrar">✕</button></div>
         <input id="accName" class="f-input" placeholder="Nombre (ej. Interbank Débito, Plin, Yape)"/>
         <div id="accTypes" class="chip-row"></div>
-        <div class="grid grid-cols-2 gap-2"><input id="accLast" class="f-input" inputmode="numeric" maxlength="4" placeholder="Últimos 4 dígitos"/><input id="accBal" class="f-input" inputmode="decimal" placeholder="Saldo actual"/></div>
+        <div class="grid grid-cols-2 gap-2"><input id="accLast" class="f-input" inputmode="numeric" maxlength="4" placeholder="Últimos 4 dígitos"/><input id="accBal" class="f-input" inputmode="decimal" placeholder="Saldo real hoy"/></div>
+        <p class="text-[10.5px] text-[#8A7F9E] leading-snug -mt-1">Abre la app de tu banco o Yape, mira cuánto tienes y escríbelo aquí. La app no puede leer tu banco por su cuenta.</p>
         <div id="accCredit" class="grid grid-cols-2 gap-2 hidden"><input id="accClose" class="f-input" inputmode="numeric" placeholder="Día de cierre"/><input id="accDue" class="f-input" inputmode="numeric" placeholder="Día de pago"/></div>
         <p class="f-label">Color de la tarjeta</p><div id="accGrads" class="flex gap-2"></div>
         <button type="button" onclick="saveAccount()" class="btn-dark">Guardar</button>
@@ -2432,6 +2438,9 @@
     </div>
 
     <!-- MODAL NUEVA ALCANCÍA -->
+    <!-- AVISO PARA INSTALAR -->
+    <div id="installNudge" class="hidden absolute left-3 right-3 bottom-[96px] z-40 install-nudge" role="dialog" aria-label="Instalar HoshiPocket"></div>
+
     <!-- HISTORIAL Y CUENTA -->
     <div id="modalHistory" class="hidden absolute inset-0 z-50 bg-[#2B2233]/45 flex items-end justify-center">
       <div class="bg-[#FCF9FF] w-full rounded-t-[32px] p-5 space-y-3 max-h-[92%] overflow-y-auto no-scrollbar">
@@ -2511,6 +2520,7 @@
   <script src="js/config.js"></script>
   <script src="js/store.js"></script>
   <script src="js/history.js"></script>
+  <script src="js/verify.js"></script>
   <script src="js/cloud.js"></script>
   <script src="js/account.js"></script>
   <script>
@@ -7046,7 +7056,7 @@
       const pr = proofOf(st), { blob, full, route, ...light } = ev;
       const kind = (st.proof && st.proof.type) || 'photo';
       // El archivo completo va al historial; en la partida queda solo lo liviano
-      const detail = { type: kind, routine: rt.title, emoji: pr.icon };
+      const detail = { type: kind, routine: rt.title, emoji: pr.icon, verified: light.verified || 'local' };
       if (full || light.text) detail.text = String(full || light.text).slice(0, 12000);
       ['words', 'seconds', 'km'].forEach(k => { if (light[k]) detail[k] = light[k]; });
       if (route) detail.route = route;
@@ -7071,18 +7081,34 @@
       photo(st, body) {
         body.innerHTML = `<div class="proof-cam"><video id="proofVideo" playsinline muted autoplay></video><canvas id="proofCanvas" class="hidden"></canvas><div id="proofCamMsg" class="proof-cam-msg">Abriendo la cámara…</div></div>
           <button id="proofShot" type="button" class="btn-dark" disabled>Capturar y validar</button>
+          <p id="proofStatus" class="proof-status" role="status"></p>
           <label id="proofFallback" class="btn-light cursor-pointer text-center hidden">Usar la cámara del sistema<input type="file" accept="image/*" capture="environment" class="hidden" id="proofFile"/></label>
           <p class="text-[10px] text-center text-[#8A7F9E] leading-snug">La foto es privada: queda en tu teléfono y, si tienes cuenta, en tu nube.</p>`;
         const token = PF.token, msg = document.getElementById('proofCamMsg'), shot = document.getElementById('proofShot'), fallback = document.getElementById('proofFallback');
         const scaled = (source, w, h, max) => { const k = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(source, 0, 0, c.width, c.height); return c; };
+        const status = document.getElementById('proofStatus');
+        const reject = text => { status.textContent = text; status.className = 'proof-status is-bad'; shot.disabled = false; shot.textContent = 'Tomar otra foto'; buzz([30, 40, 30]); };
         const done = (source, w, h) => {
-          shot.disabled = true;
-          const big = scaled(source, w, h, 1280), thumb = scaled(big, big.width, big.height, 320).toDataURL('image/jpeg', 0.6);
-          big.toBlob(blob => { if (token !== PF.token) return; if (!blob) { showToast('No pude procesar la foto, inténtalo de nuevo', '⚠️'); shot.disabled = false; return; } proofDone({ img: thumb, blob }); }, 'image/jpeg', 0.8);
+          shot.disabled = true; status.className = 'proof-status'; status.textContent = 'Revisando tu foto…';
+          const big = scaled(source, w, h, 1280);
+          const chk = HPVerify.checkPhoto(big, state.proofHashes || []);
+          if (!chk.ok) { reject(chk.reason); return; }
+          const thumb = scaled(big, big.width, big.height, 320).toDataURL('image/jpeg', 0.6);
+          big.toBlob(async blob => {
+            if (token !== PF.token) return;
+            if (!blob) { reject('No pude procesar la foto, inténtalo de nuevo.'); return; }
+            const r = await HPVerify.ai('photo', st.text, { image: await HPVerify.toBase64(blob) });
+            if (token !== PF.token) return;
+            if (r.ok === false) { reject(r.reason || 'La foto no parece de esta tarea. Enfoca lo que hiciste.'); return; }
+            state.proofHashes = [chk.hash, ...(state.proofHashes || [])].slice(0, 60);
+            proofDone({ img: thumb, blob, verified: r.ok ? 'ia' : 'local' });
+          }, 'image/jpeg', 0.8);
         };
         const noCamera = text => { msg.textContent = text; msg.classList.remove('hidden'); fallback.classList.remove('hidden'); };
         document.getElementById('proofFile').onchange = e => {
           const f = e.target.files[0]; if (!f) return;
+          e.target.value = '';
+          if (Date.now() - f.lastModified > 15 * 60 * 1000) { noCamera('Esa foto no es de ahora. Tómala en el momento con la cámara.'); return; }
           const url = URL.createObjectURL(f), img = new Image();
           img.onload = () => { URL.revokeObjectURL(url); done(img, img.naturalWidth, img.naturalHeight); };
           img.onerror = () => { URL.revokeObjectURL(url); noCamera('Ese archivo no es una foto. Elige otra.'); };
@@ -7092,7 +7118,7 @@
         navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false }).then(stream => {
           if (token !== PF.token) { stream.getTracks().forEach(t => t.stop()); return; }
           PF.stream = stream; const v = document.getElementById('proofVideo'); v.srcObject = stream; v.play().catch(() => {});
-          v.onloadeddata = () => { msg.classList.add('hidden'); shot.disabled = false; };
+          const ready = () => { if (token !== PF.token) return; msg.classList.add('hidden'); shot.disabled = false; }; if (v.readyState >= 2) ready(); else { v.onloadeddata = ready; v.onplaying = ready; } setTimeout(() => { if (token === PF.token && shot.disabled && v.readyState < 2) noCamera('La cámara está tardando. Puedes usar la cámara del sistema.'); }, 6000);
           shot.onclick = () => { if (!v.videoWidth) return; buzz(20); done(v, v.videoWidth, v.videoHeight); };
         }).catch(() => { if (token === PF.token) noCamera('No pude abrir la cámara. Revisa el permiso del navegador.'); });
       },
@@ -7100,17 +7126,28 @@
         const need = (st.proof && st.proof.words) || 100;
         body.innerHTML = `<div class="flex items-center gap-3"><div id="txtRing">${ringBtn(0, '0')}</div><p class="text-[11px] text-[#6E5E7E] leading-snug flex-1">Escribe con tus palabras lo que aprendiste. Necesitas al menos <b>${need} palabras</b>.</p></div>
           <textarea id="proofText" rows="8" class="f-input resize-none" placeholder="Empieza a escribir tu resumen…"></textarea>
-          <button id="proofSend" type="button" class="btn-dark" disabled>Validar resumen</button>`;
+          <button id="proofSend" type="button" class="btn-dark" disabled>Validar resumen</button>
+          <p id="txtStatus" class="proof-status" role="status"></p>`;
         const ta = document.getElementById('proofText'), btn = document.getElementById('proofSend');
         ta.oninput = () => { const n = wordCount(ta.value); document.getElementById('txtRing').innerHTML = ringBtn(Math.round(n / need * 100), `${n}`); btn.disabled = n < need; btn.textContent = n < need ? `Faltan ${need - n} palabras` : 'Validar resumen'; };
         ta.oninput();
-        btn.onclick = () => proofDone({ text: ta.value.trim().slice(0, 600), full: ta.value.trim(), words: wordCount(ta.value) });
+        btn.onclick = async () => {
+          const status = document.getElementById('txtStatus'), bad = t => { status.textContent = t; status.className = 'proof-status is-bad'; btn.disabled = false; btn.textContent = 'Validar resumen'; };
+          const c = HPVerify.checkText(ta.value, need);
+          if (!c.ok) { bad(c.reason); return; }
+          const token = PF.token;
+          btn.disabled = true; btn.textContent = 'Revisando…'; status.className = 'proof-status'; status.textContent = '';
+          const r = await HPVerify.ai('text', st.text, { text: ta.value.trim() });
+          if (token !== PF.token) return;
+          if (r.ok === false) { bad(r.reason || 'El texto no parece sobre esta tarea.'); return; }
+          proofDone({ text: ta.value.trim().slice(0, 600), full: ta.value.trim(), words: wordCount(ta.value), verified: r.ok ? 'ia' : 'local' });
+        };
       },
       audio(st, body) {
         const need = (st.proof && st.proof.seconds) || 60;
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         body.innerHTML = `<div class="proof-big"><div id="audRing">${ringBtn(0, '00:00')}</div><div id="audMeter" class="aud-meter"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-          <p class="text-[11px] text-center text-[#6E5E7E] leading-snug">Habla al menos <b>${need} segundos</b>.${SR ? ' Voy a contar también tus palabras.' : ''}</p>
+          <p class="text-[11px] text-center text-[#6E5E7E] leading-snug">Habla al menos <b>${need} segundos</b> (cuenta solo cuando se escucha tu voz).${SR ? ' Voy a contar también tus palabras.' : ''}</p>
           <p id="audWords" class="text-[11px] text-center text-[#8A7F9E] min-h-[14px]"></p>
           <button id="audBtn" type="button" class="btn-dark">Empezar a grabar</button>
           <p class="text-[10px] text-center text-[#8A7F9E] leading-snug">El audio queda guardado en tu historial para que lo vuelvas a escuchar.</p>`;
@@ -7123,7 +7160,7 @@
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             if (token !== PF.token) { stream.getTracks().forEach(t => t.stop()); return; }
             PF.stream = stream;
-            const ctx = getAudioCtx(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 64; src.connect(an);
+            const ctx = getAudioCtx(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 512; src.connect(an); const vm = HPVerify.voiceMeter(an);
             const data = new Uint8Array(an.frequencyBinCount), chunks = [];
             const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
             const rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 48000 } : undefined);
@@ -7132,15 +7169,15 @@
             rec.onstop = () => {
               stream.getTracks().forEach(t => t.stop());
               if (token !== PF.token) return; // se cerró la ventana: no se valida
-              const secs = (Date.now() - PF.t0) / 1000; clearInterval(PF.timer); try { if (PF.recog) PF.recog.stop(); } catch (_) {}
+              vm.tick(); const secs = vm.voiced; clearInterval(PF.timer); try { if (PF.recog) PF.recog.stop(); } catch (_) {}
               const blob = new Blob(chunks, { type: (rec.mimeType || type || 'audio/webm').split(';')[0] });
               PF.rec = null;
               if (secs >= need && blob.size) proofDone({ seconds: Math.round(secs), words: PF.words || undefined, blob });
-              else { btn.disabled = false; btn.textContent = `Grabaste ${Math.round(secs)} s. Necesitas ${need} s. Intentar de nuevo`; }
+              else { btn.disabled = false; btn.textContent = `Se escuchó tu voz ${Math.round(secs)} s de ${need} s. Intentar de nuevo`; }
             };
             rec.start(1000); btn.disabled = false; btn.textContent = 'Detener';
             if (SR) { PF.recog = new SR(); PF.recog.continuous = true; PF.recog.interimResults = false; PF.recog.lang = 'en-US'; PF.recog.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript + ' '; PF.words = wordCount(t); const w = document.getElementById('audWords'); if (w) w.textContent = `${PF.words} palabras reconocidas`; }; try { PF.recog.start(); } catch (_) {} }
-            PF.timer = setInterval(() => { const s = (Date.now() - PF.t0) / 1000; document.getElementById('audRing').innerHTML = ringBtn(Math.round(s / need * 100), fmtT(s)); an.getByteFrequencyData(data); document.querySelectorAll('#audMeter i').forEach((b, i) => { b.style.height = `${8 + data[i * 2] / 255 * 34}px`; }); }, 120);
+            PF.timer = setInterval(() => { const s = vm.tick(); document.getElementById('audRing').innerHTML = ringBtn(Math.round(s / need * 100), fmtT(s)); an.getByteFrequencyData(data); document.querySelectorAll('#audMeter i').forEach((b, i) => { b.style.height = `${8 + data[i * 2] / 255 * 34}px`; }); }, 120);
           } catch (e) { btn.disabled = false; btn.textContent = 'No pude usar el micrófono. Revisa el permiso'; }
         };
       },
@@ -7761,7 +7798,9 @@
       const bal = numFrom(document.getElementById('accBal').value); const g = ACC_GRADS[ACC.grad];
       const emoji = { Débito: '💳', Crédito: '💎', Digital: '📱', Efectivo: '💵', Ahorro: '🐷' }[ACC.type];
       const data = { name, type: ACC.type, emoji, balance: isNaN(bal) ? 0 : bal, last4: document.getElementById('accLast').value.replace(/\D/g, '').slice(0, 4), closeDay: Number(document.getElementById('accClose').value) || null, dueDay: Number(document.getElementById('accDue').value) || null, grad: `linear-gradient(135deg,${g[0]},${g[1]})`, gradIdx: ACC.grad, bg: '' };
-      if (ACC.editing) Object.assign(state.accounts.find(a => a.id === ACC.editing), data); else state.accounts.push({ id: 'a' + Date.now(), ...data });
+      const prev = ACC.editing ? state.accounts.find(a => a.id === ACC.editing) : null;
+      if (prev && prev.balance !== data.balance) HPHistory.add({ kind: 'movement', title: `Saldo actualizado: ${name}`, amount: data.balance, detail: { type: 'adjust', account: name, emoji: '🏦', before: prev.balance } });
+      if (ACC.editing) Object.assign(prev, data); else state.accounts.push({ id: 'a' + Date.now(), ...data });
       closeModal('modalAccount'); renderFinance(); showToast(ACC.editing ? 'Cuenta actualizada' : 'Cuenta agregada', '💳');
     }
     function deleteAccount() {
@@ -9738,6 +9777,27 @@
       }
       if (settingsBox) settingsBox.innerHTML = settingsHtml;
       if (todayBox) todayBox.innerHTML = todayHtml;
+      renderInstallNudge();
+    }
+
+    // Aviso flotante, una vez cada 3 días, hasta que la abra como app
+    function renderInstallNudge() {
+      const box = document.getElementById('installNudge'); if (!box) return;
+      let last = 0; try { last = Number(localStorage.getItem('hp_install_nudge')) || 0; } catch (_) {}
+      const show = !isStandalone() && state.hatched && location.protocol === 'https:' && Date.now() - last > 3 * 864e5;
+      box.classList.toggle('hidden', !show);
+      if (!show) return;
+      const ua = navigator.userAgent, ios = isIOS(), safari = ios && !/CriOS|FxiOS|EdgiOS|GSA\//.test(ua);
+      const how = deferredInstall ? 'Instálala para abrirla desde su ícono, a pantalla completa y sin internet.'
+        : ios && !safari ? 'En iPhone ábrela en <b>Safari</b>, toca <b>Compartir</b> y luego <b>Agregar a inicio</b>.'
+        : ios ? 'Toca <b>Compartir</b> (el cuadrito con flecha) y luego <b>Agregar a inicio</b>.'
+        : 'Abre el menú <b>⋮</b> del navegador y elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.';
+      box.innerHTML = `<div class="flex items-start gap-3"><img src="icons/icon-192.png" alt="" class="w-10 h-10 rounded-xl shrink-0"/><div class="flex-1 min-w-0"><p class="text-[13px] font-bold text-[#2B2233]">Úsala como app</p><p class="text-[11.5px] text-[#6E5E7E] leading-snug">${how}</p></div></div>
+        <div class="flex gap-2 mt-2.5">${deferredInstall ? '<button type="button" class="btn-dark !py-2.5" onclick="installApp()">Instalar</button>' : ''}<button type="button" class="btn-light !py-2.5" onclick="dismissInstallNudge()">Entendido</button></div>`;
+    }
+    function dismissInstallNudge() {
+      try { localStorage.setItem('hp_install_nudge', String(Date.now())); } catch (_) {}
+      document.getElementById('installNudge').classList.add('hidden');
     }
 
     async function installApp() {

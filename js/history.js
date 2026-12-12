@@ -76,6 +76,9 @@ window.HPHistory = (() => {
       if (d.km) parts.push(`${d.km} km`);
       if (d.seconds) parts.push(`${Math.floor(d.seconds / 60)}:${String(Math.round(d.seconds % 60)).padStart(2, '0')} min`);
       if (d.place) parts.push(d.place);
+      if (d.verified === 'ia') parts.push('✓ revisada con IA');
+    } else if (ev.kind === 'movement' && d.type === 'adjust') {
+      parts.push(`Saldo real: ${window.fmtPEN ? fmtPEN(ev.amount || 0) : ev.amount}`);
     } else if (ev.kind === 'movement') {
       const sign = d.type === 'income' || d.dir === 'out' ? '+' : d.type === 'saving' ? '→' : '−';
       parts.push(`${sign} ${window.fmtPEN ? fmtPEN(ev.amount || 0) : ev.amount}`);

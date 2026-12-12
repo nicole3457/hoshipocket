@@ -28,6 +28,24 @@ En Supabase, **Authentication → URL Configuration**, pon ese enlace en *Site U
 El envío de correos incluido en Supabase es muy limitado; para usuarias reales configura
 un SMTP propio en **Authentication → Emails**.
 
+## 4. Revisión de fotos y textos con IA (opcional)
+
+Sin esto, la app igual rechaza fotos oscuras, tapadas o repetidas, textos de relleno y
+audios en silencio. Con esto, además revisa que la foto o el texto sean **de la tarea**.
+
+1. Crea una clave en <https://platform.claude.com> (API Keys). Cada revisión cuesta
+   menos de un centavo de dólar.
+2. Instala la herramienta de Supabase y entra: `npx supabase login`
+3. Desde esta carpeta:
+   ```
+   npx supabase link --project-ref TU_PROYECTO
+   npx supabase secrets set ANTHROPIC_API_KEY=tu-clave
+   npx supabase functions deploy verify-proof
+   ```
+
+La clave queda solo en el servidor; nunca la pongas en `js/config.js`. Solo revisa
+pruebas de personas con sesión iniciada.
+
 ## Qué se guarda
 
 | Dónde | Qué |
