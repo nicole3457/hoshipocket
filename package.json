@@ -1,0 +1,13 @@
+{
+  "name": "hoshipocket",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HoshiPocket — mascota estelar para hábitos y finanzas (PWA)",
+  "scripts": {
+    "build:css": "tailwindcss -i ./src/input.css -o ./css/app.css --minify",
+    "watch:css": "tailwindcss -i ./src/input.css -o ./css/app.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}
