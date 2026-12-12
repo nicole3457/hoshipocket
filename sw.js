@@ -1,6 +1,6 @@
 // Service worker de HoshiPocket: la app abre aunque no haya internet.
 // Al publicar cambios, sube VERSION para que los usuarios reciban la versión nueva.
-const VERSION = 'hoshipocket-v8';
+const VERSION = 'hoshipocket-v9';
 const RUNTIME = `${VERSION}-runtime`;
 
 // Lo mínimo para abrir la app sin conexión
